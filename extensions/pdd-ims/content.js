@@ -25,7 +25,7 @@ function selectedRows() {
   });
 }
 
-function extractOrders() {
+function extractPinduoduoOrders() {
   const output = [];
   for (const row of selectedRows()) {
     const cells = [...row.querySelectorAll(':scope > td')];
@@ -54,9 +54,48 @@ function extractOrders() {
   return output;
 }
 
+function isSelected(row) {
+  return Boolean(row.querySelector('input[type="checkbox"]:checked'))
+    || row.querySelector('input[type="checkbox"]')?.getAttribute('aria-checked') === 'true';
+}
+
+function extractDouyinOrders() {
+  const output = [];
+  const rows = [...document.querySelectorAll('tr[data-row-key]')].filter(isSelected);
+  for (const row of rows) {
+    const cells = [...row.querySelectorAll(':scope > td')];
+    const orderLink = row.querySelector('a[href*="order/detail?id="]');
+    const orderId = orderLink?.getAttribute('href')?.match(/[?&]id=([^&]+)/)?.[1]
+      || orderLink?.innerText?.trim()
+      || row.getAttribute('data-row-key')
+      || '';
+    const shopIncomeCell = cells.at(-1)?.innerText || '';
+    const shopIncome = (shopIncomeCell.match(/[¥￥]\s*([\d,]+(?:\.\d{1,2})?)/) || [])[1]?.replace(/,/g, '') || '';
+    const cards = [...row.querySelectorAll('div[class*="productCard"]')];
+    const items = cards.map((card) => {
+      const title = card.querySelector('div[class*="name__"]')?.innerText?.replace(/\s+/g, ' ').trim() || '';
+      if (Array.from(title).length < 20) return null;
+      const property = card.querySelector('div[class*="desc__"]')?.innerText?.replace(/\s+/g, ' ').trim() || '';
+      const quantityText = card.querySelector('div[class*="backgroundOne"]')?.innerText?.trim()
+        || [...card.querySelectorAll('div,span')]
+          .map((node) => node.innerText?.trim() || '')
+          .find((value) => /^x\s*\d+$/i.test(value));
+      const quantity = Number(quantityText?.match(/\d+/)?.[0] || 0);
+      return { productText: `${title} ${property}`.trim(), quantity };
+    }).filter((item) => item && item.quantity > 0);
+    if (!orderId || !items.length) continue;
+    items.forEach((item, index) => output.push({
+      orderId: decodeURIComponent(orderId), shopName: '', shopIncome: index === 0 ? shopIncome : '',
+      productText: item.productText, quantity: item.quantity,
+    }));
+  }
+  return output;
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, respond) => {
   if (message?.type === 'IMS_SELECTED_ORDERS') {
-    respond({ orders: extractOrders() });
+    const orders = message.platform === 'douyin' ? extractDouyinOrders() : extractPinduoduoOrders();
+    respond({ orders });
     return;
   }
   if (message?.type === 'IMS_SYNC_FAILURE') {

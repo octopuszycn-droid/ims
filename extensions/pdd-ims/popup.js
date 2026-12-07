@@ -47,11 +47,11 @@ document.querySelector('#sync').addEventListener('click', async (event) => {
   status.textContent = '';
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   let result;
-  try { result = await chrome.tabs.sendMessage(tab.id, { type: 'IMS_SELECTED_ORDERS' }); }
-  catch { status.textContent = '请在拼多多打单列表页面使用。'; return; }
+  const platform = document.querySelector('#platform').value;
+  try { result = await chrome.tabs.sendMessage(tab.id, { type: 'IMS_SELECTED_ORDERS', platform }); }
+  catch { status.textContent = platform === 'douyin' ? '请在抖音电商打单列表页面使用。' : '请在拼多多打单列表页面使用。'; return; }
   const orders = result?.orders || [];
   if (!orders.length) { status.textContent = '没有读取到已勾选的有效订单。'; return; }
-  const platform = document.querySelector('#platform').value;
   if (!confirm(`将同步 ${orders.length} 条商品出库记录，确认继续？`)) return;
   try { await saveApiBase(); }
   catch (error) { status.textContent = error.message; return; }

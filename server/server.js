@@ -1006,7 +1006,8 @@ app.post("/api/inventory/orders/sync", requireAuth, requireAnyPermission(["INVEN
           orderId: orderId.slice(0, 64), shopName: String(item.shopName || "").slice(0, 128),
           shopIncome: item.shopIncome, sourceProductText: text,
         };
-        prepared.push({ skuId: Number(sku.id), quantity, platform: req.body.platform, label: "salable", remark: "拼多多打单同步", ...orderMeta });
+        const platformRemark = platform === "douyin" ? "抖音打单同步" : platform === "pinduoduo" ? "拼多多打单同步" : "浏览器打单同步";
+        prepared.push({ skuId: Number(sku.id), quantity, platform: req.body.platform, label: "salable", remark: platformRemark, ...orderMeta });
       }
 
       const skuIds = [...new Set(prepared.map((item) => item.skuId))].sort((a, b) => a - b);
