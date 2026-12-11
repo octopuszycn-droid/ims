@@ -1007,7 +1007,7 @@ app.post("/api/inventory/orders/sync", requireAuth, requireAnyPermission(["INVEN
           shopIncome: item.shopIncome, sourceProductText: text,
         };
         const platformRemark = platform === "douyin" ? "抖音打单同步" : platform === "pinduoduo" ? "拼多多打单同步" : "浏览器打单同步";
-        prepared.push({ skuId: Number(sku.id), quantity, platform: req.body.platform, label: "salable", remark: platformRemark, ...orderMeta });
+        prepared.push({ skuId: Number(sku.id), quantity, brandName: brand.name, productName: product.name, skuName: sku.name, platform: req.body.platform, label: "salable", remark: platformRemark, ...orderMeta });
       }
 
       const skuIds = [...new Set(prepared.map((item) => item.skuId))].sort((a, b) => a - b);
@@ -1033,14 +1033,26 @@ app.post("/api/inventory/orders/sync", requireAuth, requireAnyPermission(["INVEN
       if (failures.size) return { failures: [...failures.values()] };
 
       const created = [];
-      for (const item of prepared) created.push(await applyInventoryOperation(connection, req, "out", item));
-      return { results: created };
+      for (const item of prepared) {
+        const applied = await applyInventoryOperation(connection, req, "out", item);
+        created.push({ ...applied, orderId: item.orderId, brandName: item.brandName, productName: item.productName, skuName: item.skuName, quantity: item.quantity });
+      }
+      const summaryBySku = new Map();
+      for (const item of prepared) {
+        const summary = summaryBySku.get(item.skuId) || {
+          skuId: item.skuId, brandName: item.brandName, productName: item.productName,
+          skuName: item.skuName, quantity: 0,
+        };
+        summary.quantity += item.quantity;
+        summaryBySku.set(item.skuId, summary);
+      }
+      return { results: created, summary: [...summaryBySku.values()] };
     });
     if (result.failures) {
       res.status(422).json({ message: "订单未全部匹配且库存充足，本次未执行任何出库", errors: result.failures });
       return;
     }
-    res.status(201).json({ results: result.results });
+    res.status(201).json({ results: result.results, summary: result.summary });
   } catch (error) { next(error); }
 });
 
