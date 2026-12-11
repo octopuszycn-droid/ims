@@ -99,7 +99,9 @@ async function copyOrderId(orderId, button) {
   setTimeout(() => { button.textContent = '复制'; }, 1200);
 }
 function makeSyncTableImage(results) {
-  const rows = results.map((row) => ({ brand: row.brandName, product: row.productName, sku: row.skuName, quantity: row.quantity }));
+  const rows = results.flatMap((brand) => (brand.products || []).flatMap((product) => (product.skus || []).map((sku) => ({
+    brand: brand.brandName, product: product.productName, sku: sku.skuName, quantity: sku.quantity,
+  }))));
   const widths = [100, 150, 80, 80];
   const rowHeight = 30;
   const canvas = document.createElement('canvas');
@@ -203,8 +205,9 @@ document.querySelector('#sync').addEventListener('click', async (event) => {
       chrome.runtime.sendMessage({ type: 'IMS_SYNC', payload: { platform, orders } }, (response) => {
         if (response?.ok) {
           successfulResults = Array.isArray(response.data?.summary) ? response.data.summary : [];
-          statusText.textContent = successfulResults.length
-            ? `同步成功：${successfulResults.length} 种 SKU。`
+          const skuCount = successfulResults.reduce((count, brand) => count + (brand.products || []).reduce((productCount, product) => productCount + (product.skus || []).length, 0), 0);
+          statusText.textContent = skuCount
+            ? `同步成功：${skuCount} 种 SKU。`
             : '同步成功，但服务端未返回 IMS 商品汇总；请更新后端后重新同步以生成明细图片。';
           copyImageButton.hidden = successfulResults.length === 0;
           resolve();
