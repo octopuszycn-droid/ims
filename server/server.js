@@ -1665,8 +1665,22 @@ function normalizeSalesAmountDateRange(source) {
   return { startDate, endDate };
 }
 
+function normalizeBrandFilter(source) {
+  if (source.brandIds === undefined) return null;
+  const raw = String(source.brandIds || "").trim();
+  if (!raw) return [];
+  return [...new Set(raw.split(",").map((value) => Number(value.trim())).filter((id) => Number.isInteger(id) && id > 0))];
+}
+
+function brandFilterSql(brandIds) {
+  if (brandIds === null) return { sql: "", params: [] };
+  if (!brandIds.length) return { sql: " and 1=0", params: [] };
+  return { sql: ` and b.id in (${brandIds.map(() => "?").join(",")})`, params: brandIds };
+}
+
 async function querySalesAmountRows(filters) {
   const { startDate, endDate } = normalizeSalesAmountDateRange(filters);
+  const brandFilter = brandFilterSql(normalizeBrandFilter(filters));
   const rows = await query(
     `select b.id as brandId, b.name as brandName,
       p.id as productId, p.name as productName,
@@ -1679,9 +1693,10 @@ async function querySalesAmountRows(filters) {
      join brands b on b.id = p.brand_id
      where (l.operation_type = 2 or (l.operation_type = 1 and l.inbound_type = 2))
        and l.created_at >= ? and l.created_at < date_add(?, interval 1 day)
+       ${brandFilter.sql}
      group by b.id, b.name, b.sort_order, p.id, p.name, p.sort_order, s.id, s.name, s.sort_order, s.purchase_price
      order by b.sort_order, b.id, p.sort_order, p.id, s.sort_order, s.id`,
-    [startDate, endDate],
+    [startDate, endDate, ...brandFilter.params],
   );
   const platformRows = await query(
     `select b.id as brandId,
@@ -1693,8 +1708,9 @@ async function querySalesAmountRows(filters) {
      join brands b on b.id = p.brand_id
      where (l.operation_type = 2 or (l.operation_type = 1 and l.inbound_type = 2))
        and l.created_at >= ? and l.created_at < date_add(?, interval 1 day)
+       ${brandFilter.sql}
      group by b.id, platform`,
-    [startDate, endDate],
+    [startDate, endDate, ...brandFilter.params],
   );
   const platformAmounts = new Map();
   for (const row of platformRows) {
@@ -1710,6 +1726,7 @@ async function querySalesAmountRows(filters) {
 
 async function querySalesAmountPlatformBreakdown(filters) {
   const { startDate, endDate } = normalizeSalesAmountDateRange(filters);
+  const brandFilter = brandFilterSql(normalizeBrandFilter(filters));
   return query(
     `select b.id as brandId, p.id as productId, s.id as skuId,
        case l.platform when 1 then 'douyin' when 2 then 'pinduoduo' when 3 then 'kuaishou' when 4 then 'xianyu' when 5 then 'wechat' when 6 then 'video_account' else 'none' end as platform,
@@ -1720,8 +1737,9 @@ async function querySalesAmountPlatformBreakdown(filters) {
      join brands b on b.id = p.brand_id
      where (l.operation_type = 2 or (l.operation_type = 1 and l.inbound_type = 2))
        and l.created_at >= ? and l.created_at < date_add(?, interval 1 day)
+       ${brandFilter.sql}
      group by b.id, p.id, s.id, platform`,
-    [startDate, endDate],
+    [startDate, endDate, ...brandFilter.params],
   );
 }
 
@@ -2168,10 +2186,11 @@ async function buildSkuWorkbook(filters = {}) {
   return workbook;
 }
 
-async function buildInventoryAmountWorkbook() {
+async function buildInventoryAmountWorkbook(filters = {}) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "fish-cms";
-  const rows = (await listCatalog()).map((row) => {
+  const brandIds = normalizeBrandFilter(filters);
+  const rows = (await listCatalog()).filter((row) => brandIds === null || brandIds.includes(Number(row.brandId))).map((row) => {
     const salableQty = Number(row.salableQty);
     const unsalableQty = Number(row.unsalableQty);
     const purchasePrice = Number(row.purchasePrice);
@@ -2893,9 +2912,9 @@ app.get("/api/excel/export/skus", requireAuth, requireSuper, async (req, res, ne
   }
 });
 
-app.get("/api/excel/export/inventory-amount", requireAuth, readScope, async (_req, res, next) => {
+app.get("/api/excel/export/inventory-amount", requireAuth, readScope, async (req, res, next) => {
   try {
-    const workbook = await buildInventoryAmountWorkbook();
+    const workbook = await buildInventoryAmountWorkbook(req.query);
     const buffer = await workbook.xlsx.writeBuffer();
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", "attachment; filename=inventory-amount.xlsx");

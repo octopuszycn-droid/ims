@@ -3510,6 +3510,7 @@ function AmountTable({
 function InventoryAmountPage({ rows, token }: { rows: SkuInventoryRow[]; token: string }) {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
+  const [selectedBrandIds, setSelectedBrandIds] = useState<Set<number> | null>(null);
   const amountRows = useMemo<AmountRow[]>(
     () =>
       rows.map((row) => {
@@ -3534,15 +3535,19 @@ function InventoryAmountPage({ rows, token }: { rows: SkuInventoryRow[]; token: 
       }),
     [rows],
   );
-  const totalAmount = useMemo(
-    () => amountRows.reduce((sum, row) => sum + row.amount, 0),
-    [amountRows],
-  );
+  useEffect(() => {
+    setSelectedBrandIds(new Set(amountRows.map((row) => row.brandId)));
+  }, [amountRows]);
+  const brands = useMemo(() => [...new Map(amountRows.map((row) => [row.brandId, row.brandName])).entries()], [amountRows]);
+  const activeBrandIds = selectedBrandIds ?? new Set(brands.map(([brandId]) => brandId));
+  const selectedAmountRows = useMemo(() => amountRows.filter((row) => activeBrandIds.has(row.brandId)), [amountRows, activeBrandIds]);
+  const selectedTotalAmount = useMemo(() => selectedAmountRows.reduce((sum, row) => sum + row.amount, 0), [selectedAmountRows]);
+  const allBrandsSelected = brands.length > 0 && brands.every(([brandId]) => activeBrandIds.has(brandId));
 
   async function exportInventoryAmount() {
     setExporting(true);
     try {
-      const blob = await api.exportInventoryAmount(token);
+      const blob = await api.exportInventoryAmount(token, [...activeBrandIds]);
       const now = new Date();
       const fileName = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日${now.getHours()}时${now.getMinutes()}分_库存金额.xlsx`;
       const url = URL.createObjectURL(blob);
@@ -3565,13 +3570,37 @@ function InventoryAmountPage({ rows, token }: { rows: SkuInventoryRow[]; token: 
     <section className="rounded-lg border bg-white shadow-sm">
       <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <h2 className="text-lg font-semibold text-slate-950">库存金额</h2>
-        <div className="flex items-center justify-between gap-3 sm:justify-end">
-          <div className="text-sm font-medium text-slate-900">总金额：{formatMoney(totalAmount)}</div>
-          <Button onClick={() => void exportInventoryAmount()} disabled={exporting}>{exporting ? "导出中" : "导出"}</Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="text-sm font-medium text-slate-900">所选品牌总金额：{formatMoney(selectedTotalAmount)}</div>
+            <details className="relative">
+              <summary className="flex h-10 cursor-pointer list-none items-center rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
+                品牌（{activeBrandIds.size}/{brands.length}）
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 max-h-72 w-56 overflow-auto rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+                <label className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" checked={allBrandsSelected} onChange={(event) => setSelectedBrandIds(event.target.checked ? null : new Set())} />
+                  全选
+                </label>
+                {brands.map(([brandId, brandName]) => (
+                  <label key={brandId} className="flex cursor-pointer items-center gap-2 px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                    <input type="checkbox" checked={activeBrandIds.has(brandId)} onChange={(event) => setSelectedBrandIds(() => {
+                      const next = new Set(activeBrandIds);
+                      if (event.target.checked) next.add(brandId);
+                      else next.delete(brandId);
+                      return next;
+                    })} />
+                    <span className="truncate">{brandName}</span>
+                  </label>
+                ))}
+              </div>
+            </details>
+          </div>
+          <Button className="shrink-0" onClick={() => void exportInventoryAmount()} disabled={exporting}>{exporting ? "导出中" : "导出"}</Button>
         </div>
       </div>
       {error && <p className="m-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <AmountTable rows={amountRows} quantityTitle="库存总量" amountTitle="库存金额" showInventoryBreakdown />
+      <AmountTable rows={selectedAmountRows} quantityTitle="库存总量" amountTitle="库存金额" showInventoryBreakdown />
     </section>
   );
 }
@@ -3588,13 +3617,14 @@ function SalesAmountPage({ token }: { token: string }) {
   });
   const [endDate, setEndDate] = useState(() => formatDateInput(new Date()));
   const [rows, setRows] = useState<AmountRow[]>([]);
+  const [selectedBrandIds, setSelectedBrandIds] = useState<Set<number> | null>(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     api.salesAmount(token, startDate, endDate)
       .then((nextRows) => {
-        setRows(nextRows.map((row) => ({
+        const mappedRows = nextRows.map((row) => ({
           brandId: row.brandId,
           brandName: row.brandName,
           productId: row.productId,
@@ -3614,16 +3644,28 @@ function SalesAmountPage({ token }: { token: string }) {
                 none: Number(row.brandPlatformAmounts.none || 0),
               }
             : undefined,
-        })));
+        }));
+        setRows(mappedRows);
+        setSelectedBrandIds(null);
         setError("");
       })
       .catch((nextError) => setError(nextError instanceof Error ? nextError.message : "销售金额加载失败"));
   }, [token, startDate, endDate]);
 
+  const brands = useMemo(() => [...new Map(rows.map((row) => [row.brandId, row.brandName])).entries()], [rows]);
+  const activeBrandIds = selectedBrandIds ?? new Set(brands.map(([brandId]) => brandId));
+  const visibleRows = useMemo(() => rows.filter((row) => activeBrandIds.has(row.brandId)), [rows, activeBrandIds]);
+  const selectedBrandsTotal = useMemo(() => {
+    const brandAmounts = new Map<number, number>();
+    for (const row of rows) brandAmounts.set(row.brandId, (brandAmounts.get(row.brandId) || 0) + row.amount);
+    return [...activeBrandIds].reduce((sum, brandId) => sum + (brandAmounts.get(brandId) || 0), 0);
+  }, [rows, activeBrandIds]);
+  const allBrandsSelected = brands.length > 0 && brands.every(([brandId]) => activeBrandIds.has(brandId));
+
   async function exportSalesAmount() {
     setExporting(true);
     try {
-      const blob = await api.exportSalesAmount(token, startDate, endDate);
+      const blob = await api.exportSalesAmount(token, startDate, endDate, [...activeBrandIds]);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -3643,19 +3685,42 @@ function SalesAmountPage({ token }: { token: string }) {
   return (
     <section className="rounded-lg border bg-white shadow-sm">
       <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="flex flex-wrap items-baseline gap-2">
+        <div className="flex shrink-0 flex-wrap items-baseline gap-2">
           <h2 className="text-lg font-semibold text-slate-950">销售金额</h2>
           <span className="text-xs text-slate-400">出库金额-退货入库金额</span>
         </div>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:flex">
-          <Input className="w-full sm:w-40" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <span className="text-sm text-slate-500">至</span>
-          <Input className="w-full sm:w-40" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
-          <Button className="col-span-3 w-full sm:w-auto" onClick={() => void exportSalesAmount()} disabled={exporting}>{exporting ? "导出中" : "导出"}</Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="text-sm font-medium text-slate-700">所选品牌总金额：{formatMoney(selectedBrandsTotal)}</span>
+            <details className="relative">
+              <summary className="flex h-10 cursor-pointer list-none items-center rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-700 hover:bg-slate-50">
+                品牌（{activeBrandIds.size}/{brands.length}）
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 max-h-72 w-56 overflow-auto rounded-md border border-slate-200 bg-white p-2 shadow-lg">
+                <label className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-2 py-2 text-sm font-medium text-slate-700">
+                  <input type="checkbox" checked={allBrandsSelected} onChange={(event) => setSelectedBrandIds(event.target.checked ? null : new Set())} />
+                  全选
+                </label>
+                {brands.map(([brandId, brandName]) => (
+                  <label key={brandId} className="flex cursor-pointer items-center gap-2 px-2 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                    <input type="checkbox" checked={activeBrandIds.has(brandId)} onChange={(event) => setSelectedBrandIds(() => {
+                      const next = new Set(activeBrandIds);
+                      if (event.target.checked) next.add(brandId);
+                      else next.delete(brandId);
+                      return next;
+                    })} />
+                    <span className="truncate">{brandName}</span>
+                  </label>
+                ))}
+              </div>
+            </details>
+            <Input className="w-36 shrink-0" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+            <span className="shrink-0 text-sm text-slate-500">至</span>
+            <Input className="w-36 shrink-0" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+            <Button className="shrink-0" onClick={() => void exportSalesAmount()} disabled={exporting}>{exporting ? "导出中" : "导出"}</Button>
         </div>
       </div>
       {error && <p className="m-5 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <AmountTable rows={rows} quantityTitle="销售数量" amountTitle="成本金额" showPlatformBreakdown />
+      <AmountTable rows={visibleRows} quantityTitle="销售数量" amountTitle="成本金额" showPlatformBreakdown />
     </section>
   );
 }

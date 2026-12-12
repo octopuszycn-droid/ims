@@ -210,8 +210,9 @@ export const api = {
     if (filters.productId) params.set("productId", String(filters.productId));
     return requestBlob(`/api/excel/export/skus${params.size ? `?${params.toString()}` : ""}`, { token });
   },
-  exportInventoryAmount(token: string) {
-    return requestBlob("/api/excel/export/inventory-amount", { token });
+  exportInventoryAmount(token: string, brandIds: number[]) {
+    const params = new URLSearchParams({ brandIds: brandIds.join(",") });
+    return requestBlob(`/api/excel/export/inventory-amount?${params.toString()}`, { token });
   },
   exportInventoryLogs(token: string, filters: Partial<InventoryLogFilters> = {}) {
     const params = new URLSearchParams();
@@ -268,8 +269,9 @@ export const api = {
     const params = new URLSearchParams({ startDate, endDate });
     return request<SalesAmountRow[]>(`/api/stats/sales/amount?${params.toString()}`, { token });
   },
-  exportSalesAmount(token: string, startDate: string, endDate: string) {
+  exportSalesAmount(token: string, startDate: string, endDate: string, brandIds: number[]) {
     const params = new URLSearchParams({ startDate, endDate });
+    params.set("brandIds", brandIds.join(","));
     return requestBlob(`/api/excel/export/sales-amount?${params.toString()}`, { token });
   },
 };
