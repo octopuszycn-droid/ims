@@ -3848,7 +3848,7 @@ function EditorDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-3 sm:items-center sm:p-4">
-      <form onSubmit={onSubmit} className={`max-h-[calc(100vh-1.5rem)] w-full ${dialog === "inbound" ? "max-w-5xl" : dialog === "outbound" ? "max-w-6xl" : dialog === "sku" && !editingId ? "max-w-4xl" : "max-w-xl"} overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:max-h-[calc(100vh-2rem)] sm:p-5`}>
+      <form onSubmit={onSubmit} className={`max-h-[calc(100vh-1.5rem)] w-full ${dialog === "inbound" ? "max-w-5xl" : dialog === "outbound" ? "max-w-xl" : dialog === "sku" && !editingId ? "max-w-4xl" : "max-w-xl"} overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:max-h-[calc(100vh-2rem)] sm:p-5`}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{dialog === "inbound" ? "入库" : dialog === "outbound" ? "出库" : dialog === "abnormal" ? "异常库存" : editingId ? "修改" : "新增"}</h3>
           <Button variant="ghost" size="sm" onClick={onClose}>关闭</Button>
