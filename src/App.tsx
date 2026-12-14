@@ -532,9 +532,9 @@ export function App() {
       label: "salable",
       inboundType: "new",
       simultaneousInbound: false,
-      platform: type === "outbound" ? getOutboundPlatform(firstVisibleBrand) : "",
+      platform: type === "outbound" ? getOutboundPlatform(firstVisibleBrand) : firstVisibleBrand?.defaultPlatform || "",
       remark: "",
-      rows: [{ skuId: "", quantity: 1, platform: type === "outbound" ? getOutboundPlatform(firstVisibleBrand) : "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" }],
+      rows: [{ skuId: "", quantity: 1, platform: type === "outbound" ? getOutboundPlatform(firstVisibleBrand) : firstVisibleBrand?.defaultPlatform || "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" }],
     });
     setDialog(type);
     if (firstVisibleBrand?.id) await loadModalProducts(firstVisibleBrand.id, undefined, false);
@@ -1054,7 +1054,7 @@ export function App() {
             setCurrentStock(null);
             if (dialog === "inbound" || dialog === "outbound") {
               const selectedBrand = brands.find((brand) => brand.id === brandId);
-              const nextPlatform = dialog === "outbound" ? getOutboundPlatform(selectedBrand) : "";
+              const nextPlatform = dialog === "outbound" ? getOutboundPlatform(selectedBrand) : selectedBrand?.defaultPlatform || "";
               patchForm("platform", nextPlatform);
               patchForm("rows", (form.rows || []).map((row: Record<string, unknown>) => ({ ...row, skuId: "", platform: nextPlatform })));
             }
@@ -2312,6 +2312,14 @@ function LogTable({
     }
     return [...map.values()];
   }, [catalogRows, resolveBrandId]);
+  const filterProductOptions = useMemo(() => {
+    const map = new Map<number, { id: number; name: string }>();
+    for (const row of catalogRows) {
+      if (filters.brandId && row.brandId !== Number(filters.brandId)) continue;
+      map.set(row.productId, { id: row.productId, name: row.productName });
+    }
+    return [...map.values()];
+  }, [catalogRows, filters.brandId]);
 
   function openOrderDialog(log: InventoryLog) {
     setOrderDialog(log);
@@ -2380,7 +2388,7 @@ function LogTable({
             onChange={(event) => patchFilters({ productId: event.target.value ? Number(event.target.value) : "" })}
           >
             <option className="text-slate-400" value="">全部商品</option>
-            {productOptions.map((product) => <option className="text-slate-800" key={product.id} value={product.id}>{product.name}</option>)}
+            {filterProductOptions.map((product) => <option className="text-slate-800" key={product.id} value={product.id}>{product.name}</option>)}
           </Select>
           <Select
             className={["h-10 w-full sm:w-28", filters.inboundType ? "" : "text-slate-400"].join(" ")}
@@ -3840,7 +3848,7 @@ function EditorDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-3 sm:items-center sm:p-4">
-      <form onSubmit={onSubmit} className={`max-h-[calc(100vh-1.5rem)] w-full ${dialog === "inbound" || dialog === "outbound" ? "max-w-6xl" : dialog === "sku" && !editingId ? "max-w-4xl" : "max-w-xl"} overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:max-h-[calc(100vh-2rem)] sm:p-5`}>
+      <form onSubmit={onSubmit} className={`max-h-[calc(100vh-1.5rem)] w-full ${dialog === "inbound" ? "max-w-5xl" : dialog === "outbound" ? "max-w-6xl" : dialog === "sku" && !editingId ? "max-w-4xl" : "max-w-xl"} overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:max-h-[calc(100vh-2rem)] sm:p-5`}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{dialog === "inbound" ? "入库" : dialog === "outbound" ? "出库" : dialog === "abnormal" ? "异常库存" : editingId ? "修改" : "新增"}</h3>
           <Button variant="ghost" size="sm" onClick={onClose}>关闭</Button>
@@ -3932,12 +3940,12 @@ function EditorDialog({
               {(dialog === "inbound" || dialog === "outbound") ? (
                 <Field label="规格行">
                   <div className="space-y-2">
-                    <div className={`hidden gap-2 px-1 text-xs text-slate-500 sm:grid ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_minmax(7rem,1fr)_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
-                      <span>规格名</span><span>数量</span>{dialog === "inbound" && <><span>类型</span><span>维修</span></>}<span>平台</span>{dialog === "outbound" && <><span>订单编号</span><span>实收金额</span></>}<span>备注</span><span />
+                    <div className={`hidden gap-2 px-1 text-xs text-slate-500 sm:grid ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
+                      <span>规格名</span><span>数量</span>{dialog === "inbound" && <><span>类型</span><span>维修</span></>}<span>平台</span>{dialog === "outbound" && <><span>订单编号</span><span>实收金额</span><span>备注</span></>}<span />
                     </div>
                     {(form.rows || []).map((row: Record<string, any>, index: number) => (
-                      <div key={index} className={`grid grid-cols-2 gap-2 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_minmax(7rem,1fr)_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
-                        <div className="col-span-2 min-w-0 sm:col-span-1">
+                      <div key={index} className={`grid ${dialog === "inbound" ? "grid-cols-[minmax(0,1fr)_3rem_4rem_2.75rem_4rem]" : "grid-cols-2"} gap-1.5 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
+                        <div className="min-w-0">
                           <Select aria-label="规格名" className="min-w-0" value={String(row.skuId || "")} onChange={(event) => updateRow(index, "skuId", event.target.value ? Number(event.target.value) : "")} required>
                             <option value="">请选择规格</option>{skuOptions.map((sku) => <option key={sku.id} value={sku.id}>{sku.name}</option>)}
                           </Select>
@@ -3950,25 +3958,30 @@ function EditorDialog({
                         <Input aria-label="数量" type="number" min="1" step="1" value={row.quantity ?? 1} onChange={(event) => updateRow(index, "quantity", event.target.value)} required />
                         {dialog === "inbound" && <>
                           <Select aria-label="入库类型" value={row.inboundType || "new"} onChange={(event) => updateRow(index, "inboundType", event.target.value)}><option value="new">新货</option><option value="return">退货</option></Select>
-                          <label className={`inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-md px-1 text-sm text-slate-700 ${row.inboundType === "return" ? "" : "invisible"}`}>
+                          <label className={`inline-flex min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md px-0.5 text-xs text-slate-700 sm:justify-start sm:gap-1.5 sm:px-1 sm:text-sm ${row.inboundType === "return" ? "" : "invisible"}`}>
                             <input type="checkbox" checked={Boolean(row.isRepair)} onChange={(event) => updateRow(index, "isRepair", event.target.checked)} aria-label="维修" />
                             维修
                           </label>
                         </>}
                         {(dialog === "outbound" || row.inboundType === "return") ? (
+                          <div className="min-w-0">
                           <Select aria-label="平台" value={row.platform || ""} onChange={(event) => updateRow(index, "platform", event.target.value)}>
                             <option value="" disabled hidden>请选择平台</option>{platformOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                           </Select>
+                          </div>
                         ) : <div aria-hidden="true" className="min-h-10" />}
                         {dialog === "outbound" && <>
                           <Input aria-label="订单编号" placeholder="订单编号" value={row.orderId || ""} onChange={(event) => updateRow(index, "orderId", event.target.value)} />
                           <Input aria-label="实收金额" placeholder="实收金额" type="number" min="0" step="0.01" value={row.shopIncome || ""} onChange={(event) => updateRow(index, "shopIncome", event.target.value)} />
                         </>}
-                        <Input aria-label="备注" placeholder="备注" value={row.remark || ""} onChange={(event) => updateRow(index, "remark", event.target.value)} />
-                        <div className="col-span-2 flex justify-end gap-1 sm:col-span-1">
+                        {dialog === "outbound" && <Input aria-label="备注" placeholder="备注" value={row.remark || ""} onChange={(event) => updateRow(index, "remark", event.target.value)} />}
+                        {dialog === "inbound" ? <div className="col-span-5 flex justify-end gap-1 sm:col-span-1">
                           {form.rows.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label="删除此行" onClick={() => removeRow(index)}><X className="h-4 w-4" /></Button>}
                           {index === form.rows.length - 1 && <Button type="button" variant="secondary" size="sm" aria-label="新增一行" onClick={() => addRow({ skuId: "", quantity: 1, platform: row.platform || "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" })}><Plus className="h-4 w-4" /></Button>}
-                        </div>
+                        </div> : <div className="col-span-2 flex justify-end gap-1 sm:col-span-1">
+                          {form.rows.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label="删除此行" onClick={() => removeRow(index)}><X className="h-4 w-4" /></Button>}
+                          {index === form.rows.length - 1 && <Button type="button" variant="secondary" size="sm" aria-label="新增一行" onClick={() => addRow({ skuId: "", quantity: 1, platform: row.platform || "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" })}><Plus className="h-4 w-4" /></Button>}
+                        </div>}
                       </div>
                     ))}
                   </div>
@@ -4011,7 +4024,7 @@ function EditorDialog({
                   <Field label="原因"><Input value={form.reason || ""} onChange={(event) => onChange("reason", event.target.value)} required /></Field>
                 </>
               ) : (
-                <Field label="备注"><Input value={form.remark || ""} onChange={(event) => onChange("remark", event.target.value)} /></Field>
+                <>{dialog !== "inbound" && <Field label="备注"><Input value={form.remark || ""} onChange={(event) => onChange("remark", event.target.value)} /></Field>}</>
               )}
             </>
           )}
