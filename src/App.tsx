@@ -3918,8 +3918,9 @@ function EditorDialog({
           )}
           {(dialog === "inbound" || dialog === "outbound" || dialog === "abnormal") && (
             <>
-              <Field label="品牌名"><Select value={String(form.brandId || "")} onChange={(event) => void onBrandChange(Number(event.target.value))} required>{activeBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</Select></Field>
-              <Field label="商品名">
+              <div className={dialog === "inbound" ? "grid grid-cols-2 items-start gap-2 sm:gap-3" : "contents"}>
+                <Field label="品牌名"><Select value={String(form.brandId || "")} onChange={(event) => void onBrandChange(Number(event.target.value))} required>{activeBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</Select></Field>
+                <Field label="商品名">
                 <Select
                   value={String(form.productId || "")}
                   className={!form.productId ? "text-slate-400 [&>option]:text-slate-800" : "[&>option]:text-slate-800"}
@@ -3936,7 +3937,8 @@ function EditorDialog({
                   <option value="">请选择商品</option>
                   {productOptions.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
                 </Select>
-              </Field>
+                </Field>
+              </div>
               {(dialog === "inbound" || dialog === "outbound") ? (
                 <Field label="规格行">
                   <div className="space-y-2">
@@ -3944,8 +3946,8 @@ function EditorDialog({
                       <span>规格名</span><span>数量</span>{dialog === "inbound" && <><span>类型</span><span>维修</span></>}<span>平台</span>{dialog === "outbound" && <><span>订单编号</span><span>实收金额</span><span>备注</span></>}<span />
                     </div>
                     {(form.rows || []).map((row: Record<string, any>, index: number) => (
-                      <div key={index} className={`grid ${dialog === "inbound" ? "grid-cols-[minmax(0,1fr)_3rem_4rem_2.75rem_4rem]" : "grid-cols-2"} gap-1.5 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
-                        <div className="min-w-0">
+                      <div key={index} className={`grid ${dialog === "inbound" ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-2"} gap-1.5 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
+                        <div className={`min-w-0 ${dialog === "inbound" ? "col-span-2 sm:col-span-1" : ""}`}>
                           <Select aria-label="规格名" className="min-w-0" value={String(row.skuId || "")} onChange={(event) => updateRow(index, "skuId", event.target.value ? Number(event.target.value) : "")} required>
                             <option value="">请选择规格</option>{skuOptions.map((sku) => <option key={sku.id} value={sku.id}>{sku.name}</option>)}
                           </Select>
@@ -3975,7 +3977,7 @@ function EditorDialog({
                           <Input aria-label="实收金额" placeholder="实收金额" type="number" min="0" step="0.01" value={row.shopIncome || ""} onChange={(event) => updateRow(index, "shopIncome", event.target.value)} />
                         </>}
                         {dialog === "outbound" && <Input aria-label="备注" placeholder="备注" value={row.remark || ""} onChange={(event) => updateRow(index, "remark", event.target.value)} />}
-                        {dialog === "inbound" ? <div className="col-span-5 flex justify-end gap-1 sm:col-span-1">
+                        {dialog === "inbound" ? <div className="col-span-3 flex justify-end gap-1 sm:col-span-1">
                           {form.rows.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label="删除此行" onClick={() => removeRow(index)}><X className="h-4 w-4" /></Button>}
                           {index === form.rows.length - 1 && <Button type="button" variant="secondary" size="sm" aria-label="新增一行" onClick={() => addRow({ skuId: "", quantity: 1, platform: row.platform || "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" })}><Plus className="h-4 w-4" /></Button>}
                         </div> : <div className="col-span-2 flex justify-end gap-1 sm:col-span-1">
