@@ -3942,11 +3942,11 @@ function EditorDialog({
               {(dialog === "inbound" || dialog === "outbound") ? (
                 <Field label="规格行">
                   <div className="space-y-2">
-                    <div className={`hidden gap-2 px-1 text-xs text-slate-500 sm:grid ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
-                      <span>规格名</span><span>数量</span>{dialog === "inbound" && <><span>类型</span><span>维修</span></>}<span>平台</span>{dialog === "outbound" && <><span>订单编号</span><span>实收金额</span><span>备注</span></>}<span />
+                    <div className={`hidden gap-2 px-1 text-xs text-slate-500 sm:grid ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_7rem_5rem]"}`}>
+                      <span>规格名</span><span>数量</span>{dialog === "inbound" && <><span>类型</span><span>维修</span></>}<span>平台</span><span />
                     </div>
                     {(form.rows || []).map((row: Record<string, any>, index: number) => (
-                      <div key={index} className={`grid ${dialog === "inbound" ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-2"} gap-1.5 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_6.5rem_minmax(7rem,1fr)_6.5rem_minmax(7rem,1fr)_5rem]"}`}>
+                      <div key={index} className={`grid ${dialog === "inbound" ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-2"} gap-1.5 rounded-md border border-slate-200 p-2 sm:items-start sm:border-0 sm:p-0 ${dialog === "inbound" ? "sm:grid-cols-[minmax(0,1.5fr)_5rem_6.5rem_5rem_7rem_5rem]" : "sm:grid-cols-[minmax(0,1.35fr)_4.5rem_7rem_5rem]"}`}>
                         <div className={`min-w-0 ${dialog === "inbound" ? "col-span-2 sm:col-span-1" : ""}`}>
                           <Select aria-label="规格名" className="min-w-0" value={String(row.skuId || "")} onChange={(event) => updateRow(index, "skuId", event.target.value ? Number(event.target.value) : "")} required>
                             <option value="">请选择规格</option>{skuOptions.map((sku) => <option key={sku.id} value={sku.id}>{sku.name}</option>)}
@@ -3972,11 +3972,6 @@ function EditorDialog({
                           </Select>
                           </div>
                         ) : <div aria-hidden="true" className="min-h-10" />}
-                        {dialog === "outbound" && <>
-                          <Input aria-label="订单编号" placeholder="订单编号" value={row.orderId || ""} onChange={(event) => updateRow(index, "orderId", event.target.value)} />
-                          <Input aria-label="实收金额" placeholder="实收金额" type="number" min="0" step="0.01" value={row.shopIncome || ""} onChange={(event) => updateRow(index, "shopIncome", event.target.value)} />
-                        </>}
-                        {dialog === "outbound" && <Input aria-label="备注" placeholder="备注" value={row.remark || ""} onChange={(event) => updateRow(index, "remark", event.target.value)} />}
                         {dialog === "inbound" ? <div className="col-span-3 flex justify-end gap-1 sm:col-span-1">
                           {form.rows.length > 1 && <Button type="button" variant="ghost" size="sm" aria-label="删除此行" onClick={() => removeRow(index)}><X className="h-4 w-4" /></Button>}
                           {index === form.rows.length - 1 && <Button type="button" variant="secondary" size="sm" aria-label="新增一行" onClick={() => addRow({ skuId: "", quantity: 1, platform: row.platform || "", orderId: "", shopIncome: "", remark: "", inboundType: "new", isRepair: false, label: "salable" })}><Plus className="h-4 w-4" /></Button>}
@@ -4026,7 +4021,7 @@ function EditorDialog({
                   <Field label="原因"><Input value={form.reason || ""} onChange={(event) => onChange("reason", event.target.value)} required /></Field>
                 </>
               ) : (
-                <>{dialog !== "inbound" && <Field label="备注"><Input value={form.remark || ""} onChange={(event) => onChange("remark", event.target.value)} /></Field>}</>
+                <>{dialog !== "inbound" && dialog !== "outbound" && <Field label="备注"><Input value={form.remark || ""} onChange={(event) => onChange("remark", event.target.value)} /></Field>}</>
               )}
             </>
           )}
