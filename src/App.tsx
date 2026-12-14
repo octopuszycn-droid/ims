@@ -3918,7 +3918,7 @@ function EditorDialog({
           )}
           {(dialog === "inbound" || dialog === "outbound" || dialog === "abnormal") && (
             <>
-              <div className={dialog === "inbound" ? "grid grid-cols-2 items-start gap-2 sm:gap-3" : "contents"}>
+              <div className={dialog === "inbound" ? "grid grid-cols-1 items-start gap-2 sm:gap-3" : "contents"}>
                 <Field label="品牌名"><Select value={String(form.brandId || "")} onChange={(event) => void onBrandChange(Number(event.target.value))} required>{activeBrands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}</Select></Field>
                 <Field label="商品名">
                 <Select
